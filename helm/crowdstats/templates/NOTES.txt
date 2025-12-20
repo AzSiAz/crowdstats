@@ -1,0 +1,7 @@
+Crowdstats is deployed.
+
+Get the service URL:
+  kubectl get svc {{ include "crowdstats.fullname" . }}
+
+If you set lapi.token, a secret named {{ include "crowdstats.fullname" . }}-lapi was created.
+Otherwise, set lapi.tokenSecret.name and lapi.tokenSecret.key to an existing secret.

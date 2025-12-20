@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "crowdstats.fullname" . }}
+  labels:
+    {{- include "crowdstats.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "crowdstats.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "crowdstats.selectorLabels" . | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "crowdstats.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: crowdstats
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          env:
+            - name: BIND_ADDR
+              value: "0.0.0.0:3000"
+            - name: LAPI_URL
+              value: {{ .Values.lapi.url | quote }}
+            {{- if .Values.lapi.tokenSecret.name }}
+            - name: LAPI_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.lapi.tokenSecret.name | quote }}
+                  key: {{ .Values.lapi.tokenSecret.key | quote }}
+            {{- else if .Values.lapi.token }}
+            - name: LAPI_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "crowdstats.fullname" . }}-lapi
+                  key: {{ .Values.lapi.tokenSecret.key | quote }}
+            {{- end }}
+            {{- if .Values.ignoreIpRanges }}
+            - name: IGNORE_IP_RANGES
+              value: {{ join "," .Values.ignoreIpRanges | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
